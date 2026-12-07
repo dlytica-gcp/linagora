@@ -53,9 +53,11 @@ openrag:
   image:
     repository: "linagoraai/openrag"
     tag: "v2.3.7"
+  # Helm merges these maps with the chart's defaults, so the default GPU request has to be
+  # removed explicitly (null), or the pod waits forever for a GPU node sc-test doesn't have.
   resources:
-    requests: { cpu: "1", memory: "4Gi" }
-    limits: { cpu: "6", memory: "16Gi" }
+    requests: { cpu: "500m", memory: "3Gi", nvidia.com/gpu: null }
+    limits: { cpu: "6", memory: "16Gi", nvidia.com/gpu: null }
 
 # --- Secrets come from our own Secret ------------------------------------------------------------
 env:
