@@ -1,0 +1,52 @@
+# DLytica overrides for the openrag-stack chart (OpenRAG 2.3.7), used by DocuContext.
+# Apply on top of values.yaml:
+#   helm upgrade --install openrag infra/charts/openrag-stack -n <ns> \
+#     -f infra/charts/openrag-stack/values.yaml -f infra/charts/openrag-stack/values-dlytica.yaml
+# No secrets in this file. Create these Secrets in the namespace first:
+#   openrag-minio-credentials  keys: accesskey, secretkey   (the OVH Object Storage S3 user)
+#   openrag-env                keys: API_KEY, AUTH_TOKEN, POSTGRES_PASSWORD, EMBEDDER_API_KEY,
+#                                    VLM_API_KEY, RERANKER_API_KEY, HF_TOKEN, ... (see env.config below)
+
+# --- Object storage: OVH Object Storage instead of the bundled MinIO/SILO --------------------
+# OpenRAG itself keeps uploaded originals on its PVC; only Milvus needs object storage.
+# Pointing Milvus at OVH removes the bundled MinIO and the one-way MinIO -> SILO step.
+minioCredentials:
+  create: false            # we create openrag-minio-credentials (accesskey/secretkey) ourselves
+
+milvus:
+  minio:
+    enabled: false
+  externalS3:
+    enabled: true
+    host: "s3.REGION.io.cloud.ovh.net"     # e.g. s3.uk.io.cloud.ovh.net — same region as the cluster
+    port: 443
+    useSSL: true
+    bucketName: "BUCKET"                    # one bucket per environment (sc-test / docucontext prod)
+    rootPath: "milvus"
+    cloudProvider: "aws"                    # S3-compatible API
+    region: "REGION"
+    useVirtualHost: false
+    useIAM: false
+
+# --- Reranker: pin the model revision (upgrading.md, 2.3.7) -----------------------------------
+reranker:
+  extraArgs: ["--revision", "8215cf04918ba6f7b6a62bb44238ce2953d8831c"]
+
+# --- Secrets come from our own Secret ------------------------------------------------------------
+env:
+  existingSecret: "openrag-env"
+  config:
+    # Parsing: OCR-capable parser for scanned circulars and tables (1.1.x already used Marker for PDF).
+    PDFLOADER: "MarkerLoader"
+    # Chunk by the document's own structure (articles, clauses, headings) and keep each one whole.
+    CHUNKER: "structured_section"
+    CHUNK_SIZE: "896"
+    # Search: also return the chunk before and after each match, so text cut at a
+    # page or chunk break comes back whole (the ECL "Stage 3" case on sc-test).
+    WITH_SURROUNDING_CHUNKS: "true"
+    # Passages handed to the LLM after reranking (chart default 4). Regulations need more context.
+    RERANKER_TOP_K: "8"
+    # DocuContext's preview needs the originals.
+    SAVE_UPLOADED_FILES: "true"
+    # Fresh install: keep the bundled default prompts current.
+    PROMPTS_REFRESH_DEFAULTS: "true"
