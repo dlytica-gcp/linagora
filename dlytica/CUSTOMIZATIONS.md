@@ -22,3 +22,16 @@ with a patched `entrypoint.sh` mounted over the image's. The full diff against u
 Runtime settings carried over (rag-env): LLM `llama70b` at voir-brain, reranker `qwen3-reranker-4b`
 (provider openai) at voir-brain `/reranker`, embedder BGE-M3 on `voir-embedder.voir`, VLM and image
 captioning off, contextual retrieval off, `SAVE_UPLOADED_FILES=true`.
+
+
+## DataNature SSO and Atlas governance (Dec 2026)
+
+- `infra/charts/openrag-stack/values-dlytica-oidc.yaml` turns on OpenRAG's built-in OIDC
+  against the DataNature Keycloak realm (client `openrag`), with an ingress for the admin UI.
+  People are matched by Keycloak `sub`; unknown ones get a non-admin user on first sign-in.
+- Library access is **not** managed in OpenRAG. DataNature Atlas holds it (the `libraries`
+  control on data roles) and copies it into OpenRAG memberships keyed by the same `sub`:
+  read → viewer, contribute → editor, manage → owner (datanature-paas-base
+  `middleware/atlas_core/openrag_sync.py`). Edit access in Atlas, not in OpenRAG's UI; a
+  change made in OpenRAG for a Keycloak user is reverted at the next sync.
+- Service tokens (DocuContext app, Voir's DocuContext MCP) keep working in OIDC mode.

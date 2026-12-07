@@ -1,0 +1,42 @@
+# DataNature single sign-on for OpenRAG: layer on top of values-dlytica.yaml.
+#
+#   helm upgrade --install openrag oci://ghcr.io/linagora/openrag-stack --version 0.7.17 \
+#     -f values-dlytica.yaml -f values-dlytica-oidc.yaml \
+#     --set openrag.ingress.host=<host> \
+#     --set env.config.OIDC_ENDPOINT=https://<keycloak>/realms/<realm> \
+#     --set env.config.OIDC_REDIRECT_URI=https://<host>/auth/callback \
+#     --set env.config.OIDC_POST_LOGOUT_REDIRECT_URI=https://<datanature console>/
+#
+# People sign in with their DataNature (Keycloak) account and are matched by its `sub`;
+# an unknown `sub` gets a non-admin user on first sign-in. Which libraries they reach is
+# not decided here: DataNature Atlas copies its library grants into OpenRAG memberships
+# (atlas_core/openrag_sync), keyed by the same `sub`. Service tokens (DocuContext, Voir)
+# keep working: OIDC mode still accepts bearer tokens.
+#
+# OIDC_CLIENT_SECRET and OIDC_TOKEN_ENCRYPTION_KEY go in the `openrag-env` Secret.
+
+openrag:
+  ingress:
+    enabled: true
+    className: nginx
+    host: ""          # required: the chart refuses a wildcard host
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    tls:
+      - secretName: openrag-tls
+        hosts: []     # filled from openrag.ingress.host by the install script
+
+adminUi:
+  ingress:
+    enabled: true
+
+env:
+  config:
+    AUTH_MODE: "oidc"
+    OIDC_CLIENT_ID: "openrag"
+    OIDC_SCOPES: "openid email profile offline_access"
+    OIDC_CLAIM_SOURCE: "id_token"
+    OIDC_CLAIM_MAPPING: "display_name:name,email:email"
+    OIDC_AUTO_PROVISION_LOGIN: "true"
