@@ -39,7 +39,8 @@ vllm:
 reranker:
   enabled: false
   externalUrl: "https://voir-brain.everestcloud.dlytica.com/reranker"
-  model: "qwen3-reranker-4b"
+  model:
+    id: "qwen3-reranker-4b"
 
 # --- Storage and the API pod: CPU-only cluster ---------------------------------------------------
 persistence:
