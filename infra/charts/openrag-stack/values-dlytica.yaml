@@ -66,7 +66,11 @@ env:
     # Parsing: PyMuPDF for digital PDFs, as today (no GPU for Marker here). Scanned
     # libraries can switch to Marker in their own indexation preset.
     PDFLOADER: "PyMuPDFLoader"
+    # No GPU here: every parser pool must reserve 0 GPUs, or Ray never starts those workers.
     MARKER_NUM_GPUS: "0"
+    DOCLING_NUM_GPUS: "0"
+    WHISPER_NUM_GPUS: "0"
+    WHISPER_N_WORKERS: "0"
     # Chunk by the document's own structure (articles, clauses, headings) and keep each one whole.
     CHUNKER: "structured_section"
     CHUNK_SIZE: "896"
