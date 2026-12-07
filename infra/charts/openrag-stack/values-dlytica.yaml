@@ -18,19 +18,25 @@ milvus:
     enabled: false
   externalS3:
     enabled: true
-    host: "s3.REGION.io.cloud.ovh.net"     # e.g. s3.uk.io.cloud.ovh.net — same region as the cluster
+    host: "s3.gra.io.cloud.ovh.net"        # DataNature platform default (platform-infra cloud_infra_config); confirm from sc-s3-discover.out
     port: 443
     useSSL: true
     bucketName: "BUCKET"                    # one bucket per environment (sc-test / docucontext prod)
     rootPath: "milvus"
     cloudProvider: "aws"                    # S3-compatible API
-    region: "REGION"
-    useVirtualHost: false
+    region: "gra"
+    useVirtualHost: true                    # OVH: virtual-hosted buckets (as the SC AI add-ons render it)
     useIAM: false
 
-# --- Reranker: pin the model revision (upgrading.md, 2.3.7) -----------------------------------
+# --- Models: reuse the ones the current install already uses; no GPUs on sc-test ---------------
+vllm:
+  enabled: false
+
+# --- Reranker: the external qwen3-reranker-4b on voir-brain, as today; no local Infinity -------
 reranker:
-  extraArgs: ["--revision", "8215cf04918ba6f7b6a62bb44238ce2953d8831c"]
+  enabled: false
+  externalUrl: "https://voir-brain.everestcloud.dlytica.com/reranker"
+  model: "qwen3-reranker-4b"
 
 # --- Secrets come from our own Secret ------------------------------------------------------------
 env:
@@ -48,5 +54,15 @@ env:
     RERANKER_TOP_K: "8"
     # DocuContext's preview needs the originals.
     SAVE_UPLOADED_FILES: "true"
+    # Models (from the current install's rag-env). API keys go in openrag-env.
+    BASE_URL: "https://voir-brain.everestcloud.dlytica.com/v1"
+    MODEL: "llama70b"
+    EMBEDDER_BASE_URL: "http://voir-embedder.voir.svc.cluster.local:7997"
+    EMBEDDER_MODEL_NAME: "BAAI/BGE-M3"
+    RERANKER_ENABLED: "true"
+    RERANKER_PROVIDER: "openai"
+    RERANKER_MODEL: "qwen3-reranker-4b"
+    IMAGE_CAPTIONING: "false"
+    CONTEXTUAL_RETRIEVAL: "false"
     # Fresh install: keep the bundled default prompts current.
     PROMPTS_REFRESH_DEFAULTS: "true"
