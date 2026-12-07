@@ -45,6 +45,8 @@ reranker:
 # --- Storage and the API pod: CPU-only cluster ---------------------------------------------------
 persistence:
   storageClass: "csi-cinder-high-speed-gen2"
+  # OVH Cinder block volumes attach to one node at a time; with one API replica RWO is all we need.
+  accessMode: ReadWriteOnce
 
 openrag:
   # Upstream image first, to compare accuracy; the legacy-Nepali-font build replaces it later.
