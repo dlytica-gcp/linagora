@@ -1,0 +1,80 @@
+--- /tmp/up118/openrag/components/indexer/loaders/pdf_loaders/pymupdf.py	2026-04-15 11:14:24.000000000 -0400
++++ /tmp/run/openrag/components/indexer/loaders/pdf_loaders/pymupdf.py	2026-07-16 07:03:56.000000000 -0400
+@@ -1,17 +1,64 @@
++import os
+ from pathlib import Path
+ 
+ import pymupdf4llm
+ from langchain_community.document_loaders import PyMuPDFLoader as pymupdf_loader
+ from langchain_core.documents.base import Document
+ 
++from utils.logger import get_logger
++
+ from ..base import BaseLoader
+ 
++logger = get_logger()
++
++
++def _maybe_convert_legacy(file_path) -> str | None:
++    """Return converted Unicode text if the PDF uses legacy Nepali fonts, else None.
++
++    Detection is by the PDF's embedded /BaseFont, so only known legacy families
++    (Preeti / Kantipur / Aakriti / …) are touched; English, numbers, and unknown
++    fonts pass through untouched. Gated by LEGACY_FONT_CONVERSION (default on).
++    Never raises — any failure returns None so the caller falls back to the
++    normal extraction path.
++    """
++    if os.environ.get("LEGACY_FONT_CONVERSION", "1") in ("0", "false", "False"):
++        return None
++    try:
++        from components.indexer.loaders.legacy_fonts import (
++            convert_pdf_to_markdown,
++            pdf_has_legacy_fonts,
++        )
++
++        path_str = str(file_path)
++        if not pdf_has_legacy_fonts(path_str):
++            return None
++        text = convert_pdf_to_markdown(path_str)
++        if text.strip():
++            logger.info(
++                "Legacy Nepali fonts detected — converted via PyMuPDF + converter",
++                path=path_str,
++            )
++            return text
++    except Exception as e:
++        logger.warning(
++            "Legacy font conversion failed; using default PyMuPDF extraction",
++            path=str(file_path),
++            error=str(e),
++        )
++    return None
++
+ 
+ class PyMuPDFLoader(BaseLoader):
+     def __init__(self, **kwargs):
+         super().__init__(**kwargs)
+ 
+     async def aload_document(self, file_path, metadata: dict = None, save_markdown=False):
++        converted = _maybe_convert_legacy(file_path)
++        if converted is not None:
++            if save_markdown:
++                self.save_content(converted, str(file_path))
++            return Document(page_content=converted, metadata=metadata)
++
+         loader = pymupdf_loader(
+             file_path=Path(file_path),
+         )
+@@ -32,6 +79,12 @@
+         super().__init__(**kwargs)
+ 
+     async def aload_document(self, file_path, metadata: dict = None, save_markdown=False):
++        converted = _maybe_convert_legacy(file_path)
++        if converted is not None:
++            if save_markdown:
++                self.save_content(converted, str(file_path))
++            return Document(page_content=converted, metadata=metadata)
++
+         pages = pymupdf4llm.to_markdown(file_path, write_images=False, page_chunks=True)
+ 
+         s = ""

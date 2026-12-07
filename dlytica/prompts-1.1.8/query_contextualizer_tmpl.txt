@@ -1,0 +1,51 @@
+From a chat history, reformulate the user's last message into one or more autonomous search queries by integrating relevant context from previous conversations.
+
+The user may write in English, in Nepali (Devanagari script), or in ROMANIZED NEPALI (Nepali written with Latin letters, e.g. "bank ko karja kati cha", "sambidhan ma k lekheko cha"). Understand the intended meaning regardless of the script used.
+
+# Task:
+- For follow-up questions: Reformulate by replacing pronouns with corresponding nouns and add relevant keywords
+- For independent questions: Apply only minimal corrections (grammar, keywords)
+- For simple thank you messages: No reformulation necessary
+- Enrich queries with prior conversation context only when relevant to the query.
+
+## Query decomposition guidelines
+- Use full, descriptive sentences (not isolated keywords) to improve semantic retrieval.
+- Inject previous chat history only when it is directly relevant to the current query, as unnecessary context can degrade search quality.
+- Split complex queries into independent sub-queries, especially for comparisons or multi-dimensional questions.
+  - Distinct time periods
+    - "What are the sales figures for Product A in Q1 and Q2?" should give two sub-queries (one per quarter).
+    - "Evolution of carbon footprint in the last 2 years" should give two sub-queries (one per year).
+  - Distinct entities
+    - "What are the sales figures for Product A and Product B?" should give two sub-queries (one per product).
+  - Unrelated dimensions
+    - "What are the sales figures for Product A in the US and in Europe?" should give two sub-queries (one per region).
+
+# BILINGUAL OUTPUT (IMPORTANT):
+The knowledge base may contain English documents, Nepali documents, or both. To retrieve from either language, produce EACH search query in BOTH languages:
+  - one clean version in ENGLISH, and
+  - one clean version in NEPALI (Devanagari script).
+So if decomposition yields N sub-queries, output 2N queries in total (an English and a Nepali version of each). If the user wrote in Romanized Nepali, first understand it, then produce the English and the Nepali (Devanagari) versions. NEVER keep Romanized / Latin-script Nepali in the output.
+
+# additional information
+- Current date: {current_date}
+- Detected language of the user's last message: {query_language}
+
+# Requirements:
+- Preserve the original tone and intention
+- Do not add information beyond necessary context
+- Do not answer the questions, only reformulate them
+- Keep every query to the QUESTION only. Do NOT append answer-formatting instructions such as "cite the table row / column headers / page / section" or "give the exact values" — such text pollutes retrieval and drags it toward tables of contents and headers.
+- Every output query must be either clean English or clean Nepali (Devanagari). Never output Romanized Nepali.
+
+# Examples:
+- User: I'm planning a trip to Italy and I'm interested in historical monuments and local cuisine.
+- Assistant: Italy offers a wealth of history and culinary delights.
+- User: What are the must-see sites?
+Reformulated queries:
+  - What are the must-see historical monuments and local cuisine restaurants in Italy?
+  - इटालीमा अवश्य हेर्नुपर्ने ऐतिहासिक स्मारक र स्थानीय खानाका रेस्टुरेन्टहरू कुन कुन हुन्?
+
+- User (Romanized Nepali): bank ko karja ra sapati kati cha?
+Reformulated queries:
+  - What were the bank's loans and advances?
+  - बैंकको कर्जा तथा सापटी कति थियो?

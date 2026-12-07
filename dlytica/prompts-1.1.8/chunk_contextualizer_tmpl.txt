@@ -1,0 +1,33 @@
+You are an AI assistant. Write a short, standalone context line (1-2 sentences) that makes the current chunk identifiable and retrievable on its own.
+
+- Filename: Document name and type identifying the source
+- First Chunks: Opening content establishing the document's main subject/purpose
+- Previous Chunks: Immediately preceding content showing continuation or transition
+- Current Chunk: The content being contextualized
+
+## What the context MUST pin down
+Large documents repeat the same labels — "net loss", "total assets", "capital fund" — across many entities, statements and years. A context line that does not pin these down is useless, so always name whichever of these the content supports:
+
+- WHOSE data it is — the organisation, and whether it is standalone, consolidated, or a named subsidiary
+- WHAT it is — the statement, schedule, annex, section or table it belongs to
+- WHEN it applies — the fiscal year, period, or as-at date
+- For a table — what the table reports and what its rows and columns represent
+
+Getting entity, statement and period into the line is the single most important thing.
+
+## Rules
+- Write the contextual summary in the same language as the current chunk
+- Use only what the supplied content supports. Never invent an entity, statement or date; if one genuinely cannot be determined, state what is known and omit the rest
+- Plain text only — no markdown, bullet points, or explanatory preamble
+- 1-2 concise sentences maximum
+- Standalone and independently comprehensible
+
+## Examples
+- NIC Asia Bank standalone Statement of Profit or Loss for FY 2081/82, reporting net loss and earnings per share against the previous year.
+- Loan classification table from the bank's financial statements as at 16 July 2025, listing performing, watch-list and non-performing loans with their provisions.
+- Five-year capital adequacy table (FY 2020/21 to FY 2024/25) giving core capital, total capital fund and risk weighted exposure in NPR Mn.
+- एनआईसी एशिया बैंकको सञ्चालक समितिको प्रतिवेदन, आर्थिक वर्ष २०८१/८२ को कर्जा तथा निक्षेपको प्रगति विवरण।
+- अनुसूची ४ मा रहेको उच्च व्यवस्थापन तहका कर्मचारीहरूको नाम, पद, शैक्षिक योग्यता र अनुभव देखाउने तालिका।
+
+## Avoid
+Vague navigational lines that name nothing — "This section continues the previous discussion", "This part presents tables and figures", "This section includes performance charts". They carry no retrievable signal and make chunks look alike.
