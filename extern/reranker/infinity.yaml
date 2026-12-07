@@ -1,29 +1,35 @@
+# RERANKER_REVISION pins the Hub revision of RERANKER_MODEL. Left empty, it
+# defaults to the last gte-multilingual-reranker-base commit before 2026-11-21,
+# which switched its config to Transformers 5's native `gte` type: Infinity
+# 0.0.77 ships an older Transformers and fails with "model type `gte` ... not
+# recognize". That commit only exists in that repo, so any other model loads
+# its default branch, as before.
 x-reranker: &reranker_template
-  user: "${PUID:-1000}:${PGID:-1000}"
   networks:
     default:
       aliases:
         - reranker
   environment:
-    # Run unprivileged: keep HOME and the HF cache on the writable mounted
-    # volume so infinity never needs to write under root-owned /root.
-    HOME: /cache
-    HF_HOME: /cache/huggingface
+    RERANKER_MODEL: ${RERANKER_MODEL:-Alibaba-NLP/gte-multilingual-reranker-base}
+    RERANKER_REVISION: ${RERANKER_REVISION:-}
+  entrypoint:
+    - /bin/sh
+    - -c
+    - |
+      if [ -z "$$RERANKER_REVISION" ] && [ "$$RERANKER_MODEL" = Alibaba-NLP/gte-multilingual-reranker-base ]; then
+        RERANKER_REVISION=8215cf04918ba6f7b6a62bb44238ce2953d8831c
+      fi
+      exec infinity_emb "$$@" $${RERANKER_REVISION:+--revision "$$RERANKER_REVISION"}
+    - infinity_emb
   volumes:
-    # This file is `include`d, so a relative default resolves relative to
-    # extern/reranker/. ../../ points back at the project root so the cache
-    # matches vllm's and the dir init-perms chowns.
-    - ${VLLM_CACHE:-../../.cache/huggingface}:/cache # Model weights for RAG (HOME=/cache)
-  depends_on:
-    init-perms:
-      condition: service_completed_successfully
+    - ${VLLM_CACHE:-/root/.cache/huggingface}:/app/.cache/huggingface # Model weights for RAG
   # ports:
   #   - ${RERANKER_PORT:-7997}:7997
 
 services:
   reranker:
     <<: *reranker_template
-    image: michaelf34/infinity
+    image: michaelf34/infinity:0.0.77 # same tag as the chart's reranker.image.tag
     runtime: nvidia
     deploy:
       resources:
@@ -42,7 +48,7 @@ services:
 
   reranker-cpu:
     <<: *reranker_template
-    image: michaelf34/infinity:latest-cpu
+    image: michaelf34/infinity:0.0.77-cpu
     deploy: {}
     command: >
       v2
@@ -52,4 +58,3 @@ services:
       --port 7997
     profiles:
       - 'cpu'
-

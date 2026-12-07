@@ -1,13 +1,14 @@
-# 🦫 OpenRag — The Open RAG Experimentation Playground
+# 🦫 OpenRag — Sovereign, Open Source RAG
 
-![RAG Architecture](./RAG_architecture.png)
+![RAG Architecture](./RAG_architecture.gif)
 
-[OpenRag](https://open-rag.ai/) is a lightweight, modular and extensible Retrieval-Augmented Generation (RAG) framework designed to explore and test advanced RAG techniques — 100% open source and focused on experimentation, not lock-in.
+[OpenRag](https://open-rag.ai/) is a modular, production-grade Retrieval-Augmented Generation (RAG) framework. It runs entirely on your own infrastructure, with every parser, chunking strategy and retrieval method configurable — 100% open source, no black boxes, no lock-in.
 
-> Built by the Linagora, OpenRag offers a sovereign-by-design alternative to mainstream RAG stacks.
+> Built by Linagora, OpenRag is a sovereign-by-design alternative to mainstream RAG stacks.
+> It is the RAG engine behind [Twake.ai](https://twake.ai).
 
 ## Table of Contents
-- [🦫 OpenRag — The Open RAG Experimentation Playground](#-openrag--the-open-rag-experimentation-playground)
+- [🦫 OpenRag — Sovereign, Open Source RAG](#-openrag--sovereign-open-source-rag)
 - [Table of Contents](#table-of-contents)
 - [🎯 Goals](#-goals)
 - [✨ Key Features](#-key-features)
@@ -21,31 +22,35 @@
 
 
 ## 🎯 Goals
-- Experiment with advanced RAG techniques
-- Develop evaluation metrics for RAG applications
-- Collaborate with the community to innovate and push the boundaries of RAG applications
+- Run state-of-the-art RAG in production, on infrastructure you control
+- Keep every component swappable — parsers, chunkers, retrievers, models
+- Make answers verifiable, with citations back to the source document and page
+- Build in the open, with the community
 
 ## ✨ Key Features
 ### 📁 Rich File Format Support
 [OpenRag](https://open-rag.ai/) supports a comprehensive range of file formats for seamless document ingestion:
 
 * **Text Files**: `txt`, `md`
-* **Document Files**: `pdf`, `docx`, `doc`, `pptx` - Advanced PDF parsing with OCR support and Office document processing
-* **Audio Files**: `wav`, `mp3`, `mp4`, `ogg`, `flv`, `wma`, `aac` - Audio transcription and content extraction
-* **Images**: `png`, `jpeg`, `jpg`, `svg` - Vision Language Model (VLM) powered image captioning and analysis
+* **Tabular Data**: `csv`, `xlsx`, `xlsm` - Row-preserving batch ingestion with independent table extraction, worksheet context, and formula metadata. Macros are never executed. See the [XLSX ingestion guide](docs/content/docs/documentation/xlsx_ingestion.md)
+* **Document Files**: `pdf`, `docx`, `doc`, `pptx`, `odt`, `odp` - Advanced PDF parsing with OCR support and Office document processing
+* **E-mail**: `eml` - Message body and headers, with attachments parsed through their own format's pipeline
+* **Audio Files**: `wav`, `mp3`, `flac`, `ogg`, `aac`, `wma` - Audio transcription and content extraction
+* **Video Files**: `mp4`, `flv` - Speech transcription from the audio track
+* **Images**: `png`, `jpeg`, `jpg`, `svg` - Vision Language Model (VLM)-powered image captioning and analysis
 
-All files are intelligently converted to **Markdown format** with images replaced by AI-generated captions, ensuring consistent processing across all document types.
+All files are converted to **Markdown format** for consistent processing across document types. When image captioning is enabled, any image the parser can extract is replaced with an AI-generated description.
 
-### 🎛️ Native Web-Based Indexer UI
-Experience intuitive document management through our built-in web interface.
+### 🎛️ Native Web-Based Admin UI
+Manage OpenRAG through the bundled web interface.
 
 <details>
 
-<summary>Indexer UI Features</summary>
+<summary>Admin UI Features</summary>
 
 * **Drag-and-drop file upload** with batch processing capabilities
 * **Real-time indexing progress** monitoring and status updates
-* **Admin Dashbord** to monitore RAG components (Indexer, VectorDB, TaskStateManager, etc)
+* **Admin dashboard** to monitor RAG components (Indexer, VectorDB, TaskStateManager, etc)
 * **Partition management** - organize documents into logical collections
 * **Visual document preview** and metadata inspection
 * **Search and filtering** capabilities for indexed content
@@ -114,7 +119,7 @@ For more details, [see this file](docs/features_in_details.md)
 
 
 ## 🚧 Coming Soon
-* **📂 Expanded Format Support**: Future updates will introduce compatibility with additional formats such as `csv`, `odt`, `html`, and other widely used open-source document types.
+* **📂 Expanded Format Support**: Future updates will introduce compatibility with additional formats such as `odt`, `html`, and other widely used open-source document types.
 * **🔄 Unified Markdown Conversion**: All files will continue to be converted to markdown using a consistent chunker. Format-specific chunkers (e.g., for CSV, HTML) are planned for enhanced processing.
 * **🤖 Advanced Features**: Upcoming releases will include Tool Calling, Agentic RAG, and MCP to elevate your RAG workflows.
 * **Enhanced Security**: Ensures data encryption both during transit and at rest.
@@ -137,57 +142,42 @@ cd openrag
 git checkout main # or a given release
 ```
 #### 2. Create a `.env` File
-Create a `.env` file at the root of the project, mirroring the structure of `.env.example`, to configure your environment and supply blank environment variables.
+Generate a `.env` under `infra/compose/` from `infra/compose/.env.example`. The generator fills every credential with a fresh random value; you then supply the endpoint variables it cannot guess.
 
 ```bash
-cp .env.example .env
+python3 scripts/gen_env.py
 ```
+
+The template marks each credential `__GENERATE_ME__` instead of shipping a working default, and OpenRag refuses to start on any value published in this repository — so copying the template by hand fails at startup with a message naming what is still unset.
 #### 3. File Parser configuration 
-All supported file format parsers are pre-configured. For PDF processing, **[MarkerLoader](https://github.com/datalab-to/marker)** serves as the default parser, offering comprehensive support for OCR-scanned documents, complex layouts, tables, and embedded images. MarkerLoader operates efficiently on both GPU and CPU environments.
+All supported file format parsers are pre-configured. For PDF processing, **[PyMuPDFLoader](https://pymupdf.readthedocs.io/)** is the default parser — a lightweight, fast, CPU-friendly engine well suited to searchable PDFs and quick local testing.
+
+> ⚠️ **Important**: `PyMuPDFLoader` cannot process non-searchable (image-based / scanned) PDFs and does not run OCR or extract embedded images.
 
 <details>
 <summary>For more PDF options</summary>
 
-For CPU-only deployments or lightweight testing scenarios, you can consider switching to **`PyMuPDF4LLMLoader`** or **`PyMuPDFLoader`**. To change the loader, set the **`PDFLoader`** variable like this `PDFLoader=PyMuPDF4LLMLoader`.
-
-> ⚠️ **Important**: These alternative loaders have limitations - they cannot process non-searchable (image-based) PDFs and do not extract or handle embedded images.
+For OCR-scanned documents, complex layouts, tables, or embedded images, switch to **[`MarkerLoader`](https://github.com/datalab-to/marker)** (heavier; runs on GPU and CPU) by setting the **`PDFLOADER`** variable: `PDFLOADER=MarkerLoader`. Other options: `DoclingLoader`, `DotsOCRLoader`.
 </details>
 
 #### 4.Deployment: Launch the app
 >[!IMPORTANT]
-> In case **`Indexer UI` (A Web interface for intuitive document ingestion, indexing, and management.)** is not configured already in your `.env`, follow this dedicated guide:
-➡ [Deploy with Indexer UI](docs/setup_indexerui.md)
+> The **admin UI** (a web interface for intuitive document ingestion, indexing, and management) ships bundled as the `admin-ui` service — no separate setup is required. Once the stack is up it is served at `http://localhost:ADMIN_UI_PORT/app/` (default port `8081`).
 
-* **Simple and quick** launch for testing
-  >[!IMPORTANT]
-  > For a **simple `quick deployment`** using only the docker-compose file, only the [quick_start **folder**](./quick_start/) is required. Follow these steps to launch the application:
-  
-  1. Navigate to the **`quick_start`** directory or download only that folder
-  2. Place your **`.env`** file inside the **`quick_start`** directory
-  3. Run the appropriate command for your system:
+The full stack and its service configs live under **`infra/compose/`**. Place the **`.env`** you created there and run the commands from that directory (`cd infra/compose`):
 
-  ```bash
-  # GPU deployment (recommended for optimal performance)
-  docker compose up -d
-  # docker compose down # to stop the application
+```bash
+# GPU deployment (recommended for optimal performance)
+docker compose up -d
+# docker compose down # to stop the application
 
-  # CPU deployment
-  docker compose --profile cpu up -d
-  # docker compose --profile cpu down # to stop the application
-  ```
-* **Development Environment**: For development builds, use the **`--build`** flag to rebuild images:
-  >[!NOTE]
-  > Execute these commands from the project root directory
+# CPU deployment
+docker compose --profile cpu up -d
+# docker compose --profile cpu down # to stop the application
+```
 
-  ```bash
-  # GPU deployment with rebuild (recommended for optimal performance)
-  docker compose up --build -d
-  # docker compose down # to stop the application
-
-  # CPU deployment with rebuild
-  docker compose --profile cpu up --build -d
-  # docker compose --profile cpu down # to stop the application
-  ```
+>[!NOTE]
+> For development builds, add the **`--build`** flag to rebuild images from your working tree, e.g. `docker compose up --build -d`.
 
 >[!WARNING]
 > The first startup may take longer as required dependencies are installed. 
@@ -215,11 +205,11 @@ OpenRag supports two authentication modes:
 - **Token Mode** (`AUTH_MODE=token`, default): Bearer token authentication via `Authorization: Bearer <AUTH_TOKEN>` header. Suitable for development and programmatic access.
 - **OIDC Mode** (`AUTH_MODE=oidc`): OpenID Connect flow with an external identity provider (Keycloak, LemonLDAP::NG, etc.). Users authenticate via browser redirect to the IdP.
 
-To enable OIDC, set `AUTH_MODE=oidc` and configure the required OIDC variables (see [`.env.example`](./.env.example) for the full list).
+To enable OIDC, set `AUTH_MODE=oidc` and configure the required OIDC variables (see [`infra/compose/.env.example`](./infra/compose/.env.example) for the full list).
 
 For comprehensive OIDC setup and configuration, see the [OIDC Authentication Guide](./docs/content/docs/documentation/oidc.md) (or the [SSO Quick Start](./docs/content/docs/documentation/sso-quickstart.md) for a faster path).
 
-3. `http://localhost:INDEXERUI_PORT` to access the indexer ui for easy document ingestion, indexing, and management
+3. `http://localhost:ADMIN_UI_PORT/app/` (default `8081`) to access the admin UI for easy document ingestion, indexing, and management
 
 #### 5. Distributed deployment in a Ray cluster
 

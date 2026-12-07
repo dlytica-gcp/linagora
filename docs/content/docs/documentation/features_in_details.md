@@ -6,11 +6,14 @@ title: ✨ Key Features
 [OpenRag](https://open-rag.ai/) supports a comprehensive range of file formats for seamless document ingestion:
 
 * **Text Files**: `txt`, `md`
-* **Document Files**: `pdf`, `docx`, `doc`, `pptx` - Advanced PDF parsing with OCR support and Office document processing
-* **Audio Files**: `wav`, `mp3`, `mp4`, `ogg`, `flv`, `wma`, `aac` - Audio transcription and content extraction
-* **Images**: `png`, `jpeg`, `jpg`, `svg` - Vision Language Model (VLM) powered image captioning and analysis
+* **Tabular Data**: `csv`, `xlsx`, `xlsm` - Row-preserving batch ingestion with independent table extraction (each worksheet read in one pass, however its tables are laid out), worksheet context, and formula metadata. Charts, including Office 2016 types such as waterfall and treemap, are indexed with their data, text labels and the text drawn on them; worksheet text boxes are indexed too. Hidden columns are skipped; hidden rows are skipped too, except in the range of an active filter, where they are indexed. Macros are never executed. See the [XLSX ingestion guide](/openrag/documentation/xlsx_ingestion/)
+* **Document Files**: `pdf`, `docx`, `doc`, `pptx`, `odt`, `odp` - Advanced PDF parsing with OCR support and Office document processing
+* **E-mail**: `eml` - Message body and headers, with attachments parsed through their own format's pipeline
+* **Audio Files**: `wav`, `mp3`, `flac`, `ogg`, `aac`, `wma` - Audio transcription and content extraction
+* **Video Files**: `mp4`, `flv` - Speech transcription from the audio track
+* **Images**: `png`, `jpeg`, `jpg`, `svg` - Vision Language Model (VLM)-powered image captioning and analysis
 
-All files are intelligently converted to **Markdown format** with images replaced by AI-generated captions, ensuring consistent processing across all document types.
+All files are converted to **Markdown format** for consistent processing across document types. When image captioning is enabled, any image the parser can extract is replaced with an AI-generated description.
 
 ### 🎵 Audio & Video File Processing
 Audio and video files are transcribed via local Whisper or OpenAI-compatible transcription endpoints, with flexible deployment options:
@@ -23,12 +26,12 @@ Audio and video files are transcribed via local Whisper or OpenAI-compatible tra
 For configuration details, refer to the [Audio Loader documentation](/openrag/documentation/env_vars/#audio-loader).
 
 
-### 🎛️ Native Web-Based Indexer UI
+### 🎛️ Native Web-Based Admin UI
 Experience intuitive document management through our built-in web interface.
 
 <details>
 
-<summary>Indexer UI Features</summary>
+<summary>Admin UI Features</summary>
 
 * **Drag-and-drop file upload** with batch processing capabilities
 * **Real-time indexing progress** monitoring and status updates

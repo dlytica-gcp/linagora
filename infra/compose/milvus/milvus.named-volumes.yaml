@@ -1,0 +1,133 @@
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.25
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - ${ETCD_VOLUME:-etcd}:/etcd
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  minio:
+    # SILO, the maintained MinIO fork, pinned by digest. Existing MinIO data
+    # opens in place, but the switch is one-way: see
+    # docs/content/docs/documentation/minio_silo_upgrade.md.
+    image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in your .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in your .env}
+    depends_on:
+      compose-secret-check:
+        condition: service_completed_successfully
+    volumes:
+      - ${MINIO_VOLUME:-minio}:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # The API checks only its own secrets. This one-shot check validates the
+  # effective MinIO credentials before bundled storage can start.
+  compose-secret-check:
+    image: python:3.12-slim
+    user: "${OPENRAG_PREFLIGHT_UID:-1000}:${OPENRAG_PREFLIGHT_GID:-1000}"
+    command: ["python3", "/workspace/scripts/gen_env.py", "--check-compose-storage"]
+    environment:
+      OPENRAG_PREFLIGHT_ALLOW_INSECURE_OVERRIDE: ${ALLOW_INSECURE_SECRETS-}
+      OPENRAG_PREFLIGHT_ALLOW_INSECURE_OVERRIDE_SET: ${ALLOW_INSECURE_SECRETS+set}
+      OPENRAG_PREFLIGHT_SHARED_ENV: /run/openrag/shared.env
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in your .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in your .env}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../../../scripts/gen_env.py:/workspace/scripts/gen_env.py:ro
+      - ../../../openrag/core:/workspace/openrag/core:ro
+      - ${OPENRAG_ENV_FILE:-../.env}:/run/openrag/shared.env:ro
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  milvus-init:
+    image: milvusdb/milvus:v3.0.5
+    user: "0:0"
+    environment:
+      LD_PRELOAD: ""
+    depends_on:
+      compose-secret-check:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        # A mount root already owned by 999:999 was initialized for Milvus 3
+        # (fresh install or completed migration). Skip the deep scan there:
+        # Docker Desktop bind mounts report some files Milvus 3 itself writes
+        # (e.g. RocksDB LOCK/CURRENT) as 0:0, which would block every restart.
+        if [ "$$(stat -c %u:%g /var/lib/milvus)" = "999:999" ]; then
+          exit 0
+        fi
+        incompatible_path="$$(find /var/lib/milvus -mindepth 1 \( ! -uid 999 -o ! -gid 999 \) -print -quit)"
+        if [ -n "$$incompatible_path" ]; then
+          echo "Existing Milvus data is not owned by UID/GID 999. Back up the deployment and follow the Milvus 2.6-to-3.0 migration guide before starting Milvus 3." >&2
+          exit 1
+        fi
+        chown 999:999 /var/lib/milvus
+    volumes:
+      - ${MILVUS_VOLUME:-milvus}:/var/lib/milvus
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      # Let the ownership guard inspect restrictive restored directories
+      # without granting write bypass.
+      - DAC_READ_SEARCH
+    restart: "no"
+
+  milvus:
+    image: milvusdb/milvus:v3.0.5
+    command: ["milvus", "run", "standalone"]
+    # Run under Docker's default seccomp profile (do not disable syscall
+    # filtering). If a specific kernel needs a wider profile, supply a vetted
+    # custom profile rather than seccomp:unconfined.
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      ETCD_AUTH_ENABLED: "false"
+      MQ_TYPE: ${MILVUS_MQ_TYPE:-default}
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in your .env}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in your .env}
+    volumes:
+      - ${MILVUS_VOLUME:-milvus}:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    # ports:
+    #   - "${VDB_PORT:-19530}:${VDB_iPORT:-19530}"
+    depends_on:
+      etcd:
+        condition: service_started
+      minio:
+        condition: service_started
+      milvus-init:
+        condition: service_completed_successfully
+
+volumes:
+  etcd:
+  minio:
+  milvus:
