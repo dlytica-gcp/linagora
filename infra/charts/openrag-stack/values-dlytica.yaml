@@ -79,6 +79,9 @@ env:
     WITH_SURROUNDING_CHUNKS: "true"
     # Passages handed to the LLM after reranking (chart default 4). Regulations need more context.
     RERANKER_TOP_K: "8"
+    # A new OVH block volume holds a root-owned lost+found, so uv refuses /app/.venv itself
+    # ("not a valid Python environment"). Build the venv in a subfolder of that volume.
+    UV_PROJECT_ENVIRONMENT: "/app/.venv/env"
     # DocuContext's preview needs the originals.
     SAVE_UPLOADED_FILES: "true"
     # Models (from the current install's rag-env). API keys go in openrag-env.
