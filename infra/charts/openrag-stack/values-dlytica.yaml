@@ -14,6 +14,9 @@ minioCredentials:
   create: false            # we create openrag-minio-credentials (accesskey/secretkey) ourselves
 
 milvus:
+  # sc-test has 4 CPU-only nodes: one standalone Milvus, not the multi-pod cluster.
+  cluster:
+    enabled: false
   minio:
     enabled: false
   externalS3:
@@ -38,12 +41,27 @@ reranker:
   externalUrl: "https://voir-brain.everestcloud.dlytica.com/reranker"
   model: "qwen3-reranker-4b"
 
+# --- Storage and the API pod: CPU-only cluster ---------------------------------------------------
+persistence:
+  storageClass: "csi-cinder-high-speed-gen2"
+
+openrag:
+  # Upstream image first, to compare accuracy; the legacy-Nepali-font build replaces it later.
+  image:
+    repository: "linagoraai/openrag"
+    tag: "v2.3.7"
+  resources:
+    requests: { cpu: "1", memory: "4Gi" }
+    limits: { cpu: "6", memory: "16Gi" }
+
 # --- Secrets come from our own Secret ------------------------------------------------------------
 env:
   existingSecret: "openrag-env"
   config:
-    # Parsing: OCR-capable parser for scanned circulars and tables (1.1.x already used Marker for PDF).
-    PDFLOADER: "MarkerLoader"
+    # Parsing: PyMuPDF for digital PDFs, as today (no GPU for Marker here). Scanned
+    # libraries can switch to Marker in their own indexation preset.
+    PDFLOADER: "PyMuPDFLoader"
+    MARKER_NUM_GPUS: "0"
     # Chunk by the document's own structure (articles, clauses, headings) and keep each one whole.
     CHUNKER: "structured_section"
     CHUNK_SIZE: "896"
